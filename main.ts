@@ -1,26 +1,32 @@
-// Toaster excuse entry: copy the bundled one-liner to the output folder.
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { join, resolve } from "node:path";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-const rootDir = resolve(fileURLToPath(new URL(".", import.meta.url)));
-const excuse = readFileSync(join(rootDir, "entry.txt"), "utf8").trim();
-const outDir = process.env.MAKEFUN_OUTPUT_DIR || "/output";
-const outPath = join(outDir, "entry.txt");
+const here = dirname(fileURLToPath(import.meta.url));
+const source = join(here, "entry.txt");
+const outputDir = process.env.MAKEFUN_OUTPUT_DIR || "/output";
+const destination = join(outputDir, "entry.txt");
 
-if (excuse.length === 0) {
-  throw new Error("entry.txt holds no excuse");
+if (!existsSync(source)) {
+  throw new Error(`Missing entry text: ${source}`);
 }
-if (excuse.length > 160) {
-  throw new Error(`excuse is ${excuse.length} characters, over 160`);
+
+const raw = readFileSync(source, "utf8");
+const line = raw.replace(/\r?\n$/, "");
+
+if (line.includes("\n") || line.includes("\r")) {
+  throw new Error("Entry must be a single line.");
 }
-if (excuse.includes("\n")) {
-  throw new Error("excuse must stay on a single line");
+if (line.length < 1 || line.length > 160) {
+  throw new Error(`Entry must be 1-160 characters; got ${line.length}.`);
 }
-mkdirSync(outDir, { recursive: true });
-writeFileSync(outPath, excuse + "\n", "utf8");
-const roundTrip = readFileSync(outPath, "utf8").trim();
-if (roundTrip !== excuse) {
-  throw new Error("toaster: output does not match entry.txt");
+
+mkdirSync(outputDir, { recursive: true });
+writeFileSync(destination, `${line}\n`, "utf8");
+
+const written = readFileSync(destination, "utf8").replace(/\r?\n$/, "");
+if (written !== line || written.length < 1 || written.length > 160) {
+  throw new Error("Output verification failed: written entry does not match the validated line.");
 }
-console.log(`toaster: wrote ${excuse.length} characters to ${outPath}`);
+
+console.log(`Wrote ${destination} (${written.length} characters)`);
